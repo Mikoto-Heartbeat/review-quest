@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3b5bdb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="復習クエスト">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>復習クエスト</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&display=swap">
+<style>
+/* Layout: 1カラムのアプリ。入力→ポイント確認→クイズ→結果の4画面を切り替える */
+:root{--bg:#f4f6fb;--surface:#fff;--fg:#1d2433;--muted:#667089;--line:#dde2ee;--accent:#3b5bdb;--accent-fg:#fff;--good:#1f9d62;--good-bg:#e1f6ec;--warn:#b7791f;--warn-bg:#fdf1d8;--bad:#d6336c;--bad-bg:#fde3ec;--gold:#f59f00;
+--font:"Zen Maru Gothic",system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151f;--surface:#1b2030;--fg:#e8ecf6;--muted:#9aa4bd;--line:#2c3350;--accent:#7c93ff;--accent-fg:#10142a;--good:#4fd69a;--good-bg:#17382c;--warn:#f2c36b;--warn-bg:#3b3118;--bad:#ff7aa6;--bad-bg:#40202f;--gold:#ffc53d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151f;--surface:#1b2030;--fg:#e8ecf6;--muted:#9aa4bd;--line:#2c3350;--accent:#7c93ff;--accent-fg:#10142a;--good:#4fd69a;--good-bg:#17382c;--warn:#f2c36b;--warn-bg:#3b3118;--bad:#ff7aa6;--bad-bg:#40202f;--gold:#ffc53d;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.7;margin:0;padding-block:max(20px,env(safe-area-inset-top,0px)) max(48px,env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:16px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.4rem;margin:0;font-weight:900;text-wrap:balance}
+h2{font-size:1.1rem;margin:0;text-wrap:balance}
+.stats{display:flex;gap:8px;font-size:.85rem;font-weight:700}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 12px;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lead{color:var(--muted);margin:0;font-size:.95rem}
+textarea{width:100%;min-height:200px;resize:vertical;font:inherit;font-size:.95rem;padding:12px;border:2px dashed var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
+textarea:focus,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+textarea.drag{border-color:var(--accent);background:var(--surface)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.sp{justify-content:space-between}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:10px 16px;min-height:44px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-size:1.05rem;padding:12px 22px}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+button.link{border:none;background:none;color:var(--accent);padding:4px 8px;min-height:0;text-decoration:underline}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:none;border-radius:0;min-height:40px;padding:6px 14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.file{display:inline-flex}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file span{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer;background:var(--surface)}
+.file input:focus-visible+span{outline:3px solid var(--accent)}
+.steps{display:flex;gap:6px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
+.steps b{color:var(--fg)}
+.loading{text-align:center;padding:32px 8px}
+.spinner{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pt{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pt h3{margin:0;font-size:1rem}
+.pt p{margin:0;font-size:.9rem;overflow-wrap:anywhere}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:.75rem;font-weight:700;padding:1px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.tag.ok{background:var(--good-bg);color:var(--good);border-color:transparent}
+.tag.mid{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.tag.ng{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.ev{color:var(--muted);font-size:.82rem!important}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.q{font-size:1.1rem;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choices button{text-align:left;font-weight:400;padding:12px 14px;overflow-wrap:anywhere}
+.choices button.right{background:var(--good-bg);border-color:var(--good);color:var(--fg)}
+.choices button.wrong{background:var(--bad-bg);border-color:var(--bad)}
+.fb{border-radius:12px;padding:12px;font-size:.92rem;overflow-wrap:anywhere}
+.fb.ok{background:var(--good-bg)}.fb.ng{background:var(--bad-bg)}
+.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.rank{font-size:4rem;font-weight:900;line-height:1;color:var(--gold);text-align:center}
+.big{font-size:1.6rem;font-weight:900;text-align:center}
+.err{background:var(--bad-bg);border-radius:12px;padding:12px;font-size:.9rem}
+.note{font-size:.78rem;color:var(--muted)}
+textarea.sm{min-height:90px;border-style:solid}
+details summary{cursor:pointer;font-weight:700;min-height:32px}
+details{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.ctx{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:4px}
+.ctx .cl{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.ctx .cl.hit{color:var(--fg);font-weight:700;border-left:3px solid var(--accent);padding-left:8px}
+.fixbox{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.fixbox .cl{font-size:.88rem;overflow-wrap:anywhere}
+.fixbox .cl.fx{font-weight:700;color:var(--good)}
+button[aria-pressed="true"]:not(.primary){background:var(--accent);color:var(--accent-fg)}
+.chipbtn{min-height:36px;padding:4px 12px;font-weight:400;border-radius:999px}
+.tag.mine{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.ctxhint{font-size:.88rem}
+.ok-msg{color:var(--good);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<main>
+  <header>
+    <h1>復習クエスト</h1>
+    <div class="stats"><span class="chip">AIなし・無料</span><span class="chip" id="stXp">XP 0</span><span class="chip" id="stDay">🔥 0日</span></div>
+  </header>
+  <div class="steps" id="steps"></div>
+  <div id="view"></div>
+</main>
+
+<script>
+
+(function(){
+var SAMPLE = "【生物 第5回 光合成】\n今日のテーマは光合成。光合成は葉緑体で行われる。ここは試験に出るので必ず覚えること。\n光合成の反応は、明反応(チラコイドで光エネルギーを使いATPとNADPHを作る)と、カルビン回路(ストロマでCO2を固定して糖を作る)の2段階に分かれる。\n先週も言ったが、光合成の材料は二酸化炭素と水で、産物は糖と酸素である。酸素は水の分解から出る。\n重要:カルビン回路では、CO2はRuBisCOという酵素によってRuBPに取り込まれる。RuBisCOは地球上で最も量が多いタンパク質と言われる。\n光合成速度は光の強さが増すと上がるが、ある強さ(光飽和点)で頭打ちになる。限定要因という考え方も後で出てくる。\n葉緑体にはクロロフィルがあり、主に赤色光と青色光を吸収する。緑色光はあまり吸収されず反射されるため葉は緑に見える。\n明反応・カルビン回路・光合成の材料と産物、この3つは毎年出ている。";
+var STORE = "reviewquest.v1";
+var SAMPLE2 = "【生物 第5回 光合成】\n# 光合成のしくみ\n光合成は【葉緑体】で行われる。\n光合成の反応は、【明反応】(チラコイドで光エネルギーを使いATPとNADPHを作る)と、【カルビン回路】(ストロマでCO2を固定して糖を作る)の2段階に分かれる。\n# 光と色\n緑色光はあまり吸収されず反射されるため、【葉は緑に見える】。\nRuBisCOは【地球上で最も量が多いタンパク質】と言われる。\n【？光飽和点】は、光の強さを増しても光合成速度がそれ以上上がらなくなる点のことである。";
+var TEMPLATE = "【単元名】\n\n# 用語\n【用語名】は、ここに定義を書く。\n\n# 理由\nここに結果を書くのは、【ここに理由】ためである。\n\n# 例\n【具体例】は、ここに説明を書く。\n\n# 自信がない所\n【？自信がない用語】は、ここに内容を書く。\n";
+// Claudeの実行環境(アーティファクト)の外、つまりzipで配布した単体版ではAI機能とClaudeの保存機能がないので、ある機能だけ使う
+var HAS_CLAUDE = !!(window.claude && window.claude.use);
+function cu(name){return HAS_CLAUDE?window.claude.use(name):Promise.resolve(null)}
+function saveBlob(filename,text){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+var MAXLEN = 12000;
+var BLANK = "（　　）";
+
+//CORE-START
+/* ===== ルール処理(AIなし)。ここの数値と語リストを変えると抽出の癖を調整できる ===== */
+var W = {clueSelf:3, clueNear:2, numeric:2, freqCap:5};            // 加点の重み
+var CLUE = /重要|必ず|試験に出|テストに出|毎年|毎回|頻出|出題|覚え|大事|大切|注意|押さえ|ポイント/;
+var NUM = /[0-9０-９]|[一二三四五六七八九十]+(?:つ|段階|種類|個|点|回|倍|割|ステップ)|[（(][^）)]{1,}[）)]|手順|ステップ|まず|次に|最後に|例えば|例:/;
+var DEP = /^(これ|ここ|それ|その|この|あの|あれ|そこ|また|さらに|一方|つまり|したがって|だから|そのため)/;
+var STOP = {};
+"今日 先週 来週 今回 次回 前回 試験 毎年 毎回 重要 必ず 注意 覚える 覚え ここ これ それ 場合 以下 以上 資料 授業 最初 最後 テーマ 問題 内容 説明 時間 ポイント まとめ 例えば つまり ただし とき ため など という ような もの こと ほか 今度 大事 大切 確認 理解 出題 頻出 最も 地球上 考え方 毎日 通常 一般 基本 全体 部分 結果 理由 方法 以前 現在".split(" ").forEach(function(w){STOP[w]=1});
+var CHARSET = /^[一-龥々ァ-ヶーA-Za-z0-9０-９]+$/;
+var RUNRE = /[一-龥々ァ-ヶーA-Za-z0-9０-９]+/g;
+var seg = null;
+try{ if(typeof Intl!=="undefined" && Intl.Segmenter) seg = new Intl.Segmenter("ja",{granularity:"word"}); }catch(e){ seg = null; }
+
+function uniq(a){var o={},r=[];a.forEach(function(x){if(!o[x]){o[x]=1;r.push(x)}});return r}
+function okTerm(t){
+  if(t.length<2||t.length>10)return false;
+  if(STOP[t]||CLUE.test(t))return false;
+  if(/^[0-9０-９]/.test(t))return false;
+  if(/^[ー]+$/.test(t))return false;
+  return true;
+}
+// 日本語の語の切り出し。Intl.Segmenter があれば使い、なければ文字種の連続で代用する
+function tokenize(s){
+  var out=[];
+  if(seg){
+    var words=[];
+    var flush=function(){
+      if(!words.length)return;
+      var joined=words.join("");
+      if(joined.length<=10)out.push(joined);
+      else words.forEach(function(w){out.push(w)});
+      words=[];
+    };
+    for(var x of seg.segment(s)){
+      if(CHARSET.test(x.segment))words.push(x.segment);else flush();
+    }
+    flush();
+    return out;
+  }
+  return s.match(RUNRE)||[];
+}
+function countOcc(text,t){return text.split(t).length-1}
+
+// 文の切り出し: 「。」・改行・「・」で始まる行で分ける。「」『』の中の「。」では切らない。
+// 【用語】で囲まれた部分は「自分で指定した重要点」として記録し、【？用語】は「苦手候補」として記録する。
+// 返す文は {t, marks:[{t,weak}], head}。見出し(最初の【】だけの行、#、■ など)は文に入れず、続く文の見出しとして持たせる
+var MARKRE=/【(？|\?)?([^【】\n]{1,40})】/g;
+function splitSentences(text){
+  var res=[],warn=[],subject="",head="",nonEmpty=0;
+  text.replace(/\r/g,"").split("\n").forEach(function(line){
+    var t=line.trim();
+    if(!t)return;
+    nonEmpty++;
+    var hd=t.match(/^【([^】？?][^】]*)】\s*$/);
+    if(hd&&nonEmpty<=2&&!subject){subject=hd[1];head=hd[1];return}
+    var md=t.match(/^(?:#{1,6}\s*|[■●▼◆]\s*)(.+)$/);
+    if(md&&!/。/.test(md[1])&&md[1].length<=30){head=md[1].replace(/【[？?]?([^【】]*)】/g,"$1");return}
+    t=t.replace(/^[・•\-*]\s*/,"");
+    var marks=[];
+    t=t.replace(MARKRE,function(_,w,inner){
+      inner=inner.trim();
+      if(!inner||inner==="？"||inner==="?"){warn.push("【？】の中身が空です(例: 【？光飽和点】)");return ""}
+      marks.push({t:inner,weak:!!w});return inner;
+    });
+    if(/[【】]/.test(t)){warn.push("対応しない【】があります: "+t.replace(/[【】]/g,"▲").slice(0,30));t=t.replace(/[【】]/g,"")}
+    var pieces=[],buf="",depth=0;
+    for(var i=0;i<t.length;i++){
+      var ch=t.charAt(i);
+      buf+=ch;
+      if(ch==="「"||ch==="『")depth++;
+      else if(ch==="」"||ch==="』")depth=Math.max(0,depth-1);
+      else if(ch==="。"&&depth===0){pieces.push(buf);buf=""}
+    }
+    pieces.push(buf);
+    var objs=pieces.map(function(b){return {t:b.trim(),marks:[],head:head}});
+    marks.forEach(function(m){
+      var o=objs.filter(function(x){return x.t.indexOf(m.t)>=0})[0];
+      if(o)o.marks.push(m);else warn.push("囲みが文をまたいでいます: "+m.t);
+    });
+    objs.forEach(function(o){if(o.t.length>=8||(o.marks.length&&o.t.length>=4))res.push(o)});
+  });
+  return {sentences:res,subject:subject,warn:warn};
+}
+function cleanForQ(s){return s.replace(/^(重要|注意|ポイント)[:：]\s*/,"").replace(/^(先週|前回|今回|以前)[^、。]{0,10}(?:が|けど|ですが)、/,"").replace(/。$/,"")}
+function charClass(t){return /^[ァ-ヶー]+$/.test(t)?"k":/^[A-Za-z0-9０-９]+$/.test(t)?"a":"h"}
+
+/* ===== 問題作成: 数値 → 列挙 → 定義 → 穴埋め の順に当てはまる型を使う ===== */
+var NUMU = /([0-9０-９]+|[一二三四五六七八九十]+)(つ|段階|種類|個|点|回|倍|割|%|％|度|年|秒|ステップ)/;
+var DEFEND = /(?:である|のことである|のことだ|とされる|を指す|と呼ばれる|といわれる|と言われる|という|のこと|です|だ)$/;
+/* ===== 文の型(定義・因果・場所・列挙・数値)から問いを作る。質の低い語は答えにしない ===== */
+var GENERIC={};
+"反応 吸収 分解 材料 産物 結果 変化 作用 状態 関係 種類 方法 原因 過程 段階 要素 性質 特徴 影響 目的 条件 機能 働き 仕組み 状況 速度 強さ 増加 減少 利用 使用 発生 生成 形成 存在 成立 実施 開始 終了 使う 行う 行われる 考え 考え方 部分 全体 一部 多く 以外 同時 同様 次第 ほとんど".split(" ").forEach(function(w){GENERIC[w]=1});
+var DEPANY=/(この|その|これら|それら|上記|前述|先ほど|後で|あとで)/;
+function isConcept(t,freq,defined){
+  if(GENERIC[t]||STOP[t])return false;
+  if(/^[ァ-ヶー]{3,}$/.test(t)||/^[A-Za-z][A-Za-z0-9]+$/.test(t))return true;
+  if(t.length>=3)return true;
+  return !!defined||freq>=3;
+}
+var DEFPAT=/^(.{2,15}?)(?:とは|は)(.{4,60}?)(?:である|のことである|のことだ|を指す|とされる|と呼ばれる|といわれる|と言われる|のこと|です)$/;
+var WHEREPAT=/^(.{2,14}?)(?:は|が)(.{2,12}?)で(?:行われる|おこなわれる|起こる|起きる|作られる|つくられる|合成される|行う)$/;
+function causeQ(body){
+  var m=/^(.{6,50}?)(?:ため|ので)、?(.{4,40})$/.exec(body);
+  if(m&&!DEPANY.test(m[2]))return {q:"なぜ「"+m[2]+"」のか？",a:m[1]+"ため"};
+  m=/^(.{2,25}?)(?:は|が)(.{4,40}?)(?:ためである|ためだ|からである|からだ|ためです)$/.exec(body);
+  if(m)return {q:"「"+m[1]+"」の理由は？",a:m[2]+"ため"};
+  return null;
+}
+// 1文から問題を作る。上から順に、当てはまった型を使う。kind と quality(質の目安)も返す
+function buildQ(s,term,pool,subject){
+  var body=cleanForQ(s),exp="元の文: "+s,m;
+  var hint=function(){return term&&isConcept(term,0,true)?"":""};
+  var c=causeQ(body);
+  if(c)return {kind:"因果",quality:5,type:"recall",q:"【理由】"+c.q,answer:c.a,explanation:exp};
+  if((m=DEFPAT.exec(body))&&!/[、,]/.test(m[1])&&isConcept(m[1],0,true)){
+    var ans=m[2].replace(/(?:と言われる|といわれる|とされる|と呼ばれる)$/,"");
+    return {kind:"定義",quality:5,type:"recall",q:"【定義】「"+m[1]+"」とは？",answer:ans,explanation:exp};
+  }
+  if((m=WHEREPAT.exec(body))&&isConcept(m[1],0,true))
+    return {kind:"場所",quality:4,type:"recall",q:"【場所】「"+m[1]+"」が行われる(起こる)場所は？",answer:m[2],explanation:exp};
+  var lm=/([一-龥々ァ-ヶーA-Za-z0-9]{2,12}(?:・[一-龥々ァ-ヶーA-Za-z0-9]{2,12}){2,})(?![一-龥々ァ-ヶーA-Za-z0-9の])/.exec(body);
+  if(lm)return {kind:"列挙",quality:4,type:"recall",q:"【列挙】次の文の空欄に入る項目を、すべて答えよ。\n"+body.replace(lm[1],BLANK),answer:lm[1].split("・").join("、"),explanation:exp};
+  if(!DEPANY.test(body)&&(m=NUMU.exec(body)))
+    return {kind:"数値",quality:3,type:"recall",q:"【数値】次の文の空欄を埋めよ。\n"+body.replace(m[0],BLANK),answer:m[0],explanation:exp};
+  if(!term)return null;
+  return blankQ(s,term,pool,subject);
+}
+// 指定した語を伏せる(4択。誤答は同じ資料の別の重要語から、文字種と長さが近いものを選ぶ)
+function blankQ(s,t,pool,subject){
+  var body=cleanForQ(s),exp="元の文: "+s;
+  var blanked=body.split(t).join(BLANK);
+  var cls=charClass(t);
+  var cands=(pool||[]).filter(function(o){
+    return o.t!==t&&s.indexOf(o.t)<0&&t.indexOf(o.t)<0&&o.t.indexOf(t)<0&&isConcept(o.t,o.freq,false);
+  }).sort(function(a,b){
+    var ca=charClass(a.t)===cls?0:1,cb=charClass(b.t)===cls?0:1;
+    if(ca!==cb)return ca-cb;
+    var da=Math.abs(a.t.length-t.length),db=Math.abs(b.t.length-t.length);
+    if(da!==db)return da-db;
+    return b.score-a.score;
+  });
+  // 何の話か分かるように、答え以外で最も目立つ語を話題として添える
+  var topic=(subject||"").replace(/第?[0-9０-９]+[回章節課]/g,"").split(/\s+/).filter(Boolean).pop()||"";
+  if(topic&&(body.indexOf(topic)>=0&&t.indexOf(topic)>=0||topic===t))topic="";
+  var pre="【穴埋め"+(topic?"・"+topic+"について":"")+"】";
+  if(t.length<=10&&cands.length>=3)return {kind:"穴埋め",quality:2,type:"choice",q:pre+blanked,choices:[t,cands[0].t,cands[1].t,cands[2].t],answer:0,explanation:exp};
+  return {kind:"穴埋め",quality:2,type:"recall",q:pre+blanked,answer:t,explanation:exp};
+}
+function makeQuestion(t,s,pool,subject){return buildQ(s,t,pool,subject)||blankQ(s,t,pool,subject)}
+
+function hkey(str){var h=0;for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))|0;return "h"+(h>>>0).toString(36)}
+function answerOf(q){return q.type==="choice"?String(q.choices[q.answer]):String(q.answer||"")}
+// 作った問題を自分で点検する。「この文だけで答えが一つに決まるか」が怪しければ理由を返す(空なら合格)
+function checkQ(q){
+  var ans=answerOf(q);
+  if(!ans||(ans.length<2&&!/[A-Za-z0-9]/.test(ans)))return "答えが短すぎます";
+  if(q.kind==="穴埋め"||q.kind==="数値"||q.kind==="列挙"){
+    if(GENERIC[ans])return "答えが一般的な語で、一つに決まりません";
+    if(/[はがをにでとも]$/.test(ans))return "答えが語の途中で切れています";
+    if((q.q.match(/（　　）/g)||[]).length!==1)return "空欄が1つではなく、答えが決まりません";
+    var rest=q.q.replace(/^【[^】]*】/,"").replace(/（　　）/g,"").replace(/\s/g,"").replace(/^(次の文の空欄を埋めよ。|次の文の空欄に入る項目を、すべて答えよ。)/,"");
+    if(rest.length<10)return "文が短く、答えが一つに決まりません";
+  }
+  if(q.type==="choice"){
+    var seenC={};
+    for(var i=0;i<q.choices.length;i++){var c=String(q.choices[i]);if(seenC[c])return "選択肢が重複しています";seenC[c]=1}
+  }
+  return "";
+}
+function relates(q,term){return answerOf(q).indexOf(term)>=0||((q.kind==="因果"||q.kind==="定義"||q.kind==="場所")&&q.q.indexOf(term)>=0)}
+
+function analyze(text,n,hist){
+  hist=hist||{};
+  text=text.slice(0,MAXLEN);
+  var sp=splitSentences(text);
+  var dropped=sp.warn.map(function(w){return {text:"",reason:w}});
+  var sents=sp.sentences.map(function(o,i){return {i:i,t:o.t,marks:o.marks,head:o.head,clue:CLUE.test(o.t),num:NUM.test(o.t),dep:DEP.test(o.t)||DEPANY.test(o.t),base:0,near:false,terms:[]}});
+  sents.forEach(function(s){
+    s.terms=uniq(tokenize(s.t).filter(okTerm).concat(s.marks.map(function(m){return m.t})));
+    if(s.num)s.base+=W.numeric;
+  });
+  sents.forEach(function(s,i){
+    if(!s.clue)return;
+    s.base+=W.clueSelf;s.near=true;
+    [i-1,i+1].forEach(function(j){if(sents[j]){sents[j].base+=W.clueNear;sents[j].near=true}});
+  });
+  var forced={};sents.forEach(function(s){s.marks.forEach(function(m){forced[m.t]=1})});
+  var map={};
+  sents.forEach(function(s){s.terms.forEach(function(t){
+    var o=map[t]||(map[t]={t:t,freq:countOcc(text,t),sents:[],boost:0});
+    o.sents.push(s);if(s.base>o.boost)o.boost=s.base;
+  })});
+  var terms=Object.keys(map).map(function(k){var o=map[k];o.score=Math.min(o.freq,W.freqCap)+o.boost;return o});
+  terms.sort(function(a,b){return b.score-a.score||b.freq-a.freq||b.t.length-a.t.length});
+  var pool=terms.filter(function(o){return !forced[o.t]&&isConcept(o.t,o.freq,false)||(forced[o.t]&&o.t.length<=12)});
+  var topic0=(sp.subject||"").replace(/第?[0-9０-９]+[回章節課]/g,"").split(/\s+/).filter(Boolean).pop()||"";
+
+  var cands=[];
+  sents.forEach(function(s){
+    var L=s.t.length,marked=s.marks.length>0;
+    if(!marked&&(s.dep||L<12||L>130))return;
+    var q=null,usedMark=null,rejectReason="";
+    if(marked){
+      // 自分で囲んだ語を最優先の答えにする。文の型の問いは、囲んだ語に関わるときだけ使う
+      for(var mi=0;mi<s.marks.length&&!q;mi++){
+        var mt=s.marks[mi].t,cand=buildQ(s.t,mt,pool,sp.subject);
+        if(!cand||(cand.kind!=="穴埋め"&&!relates(cand,mt)))cand=blankQ(s.t,mt,pool,sp.subject);
+        var r=checkQ(cand);
+        if(r){rejectReason=r;continue}
+        q=cand;usedMark=s.marks[mi];
+      }
+      if(!q){dropped.push({text:s.marks[0].t,reason:rejectReason||"問題にできませんでした"});return}
+    }else{
+      var inS=pool.filter(function(o){return s.t.indexOf(o.t)>=0}).sort(function(a,b){return b.score-a.score});
+      // 長い語の一部にすぎない語(「光合成速度」の中の「光合成」)と、資料全体の話題そのものは、伏せる語にしない
+      var inT=inS.filter(function(o){return !inS.some(function(p){return p!==o&&p.t.length>o.t.length&&p.t.indexOf(o.t)>=0})});
+      var inT2=inT.filter(function(o){return o.t!==topic0});
+      var use=inT2.length?inT2:inT;
+      var term=use.length?use[0].t:"";
+      q=buildQ(s.t,term,pool,sp.subject);
+      if(!q||checkQ(q))return;
+    }
+    var inS2=pool.filter(function(o){return s.t.indexOf(o.t)>=0});
+    var maxF=inS2.reduce(function(m,o){return Math.max(m,o.freq)},0);
+    var topT=inS2.filter(function(o){return o.freq>=3})[0];
+    var hk=hkey(s.t),hs=hist[hk];
+    var why=[],evid=[];
+    if(marked){why.push("自分で指定");evid.push("自分で【】で囲んだ重要点「"+usedMark.t+"」を含む文");if(usedMark.weak||s.marks.some(function(m){return m.weak})){why.push("苦手候補");evid.push("【？】で苦手候補に指定")}}
+    if(topT){why.push("頻出");evid.push("「"+topT.t+"」が資料中に"+topT.freq+"回登場")}
+    if(s.near){why.push("重要と説明");evid.push(s.clue?"「重要」「必ず」などの強調表現を含む文":"強調表現の直前・直後の文")}
+    if(s.num){why.push("具体的に説明");evid.push("数値・手順・括弧書きで説明")}
+    if(hs&&hs.ng>0){why.push("苦手");evid.push("前回までの結果: 正解"+hs.ok+"回・不正解/迷い"+hs.ng+"回")}
+    if(!why.length)return;
+    var title=marked?usedMark.t:(q.kind==="定義"||q.kind==="場所"?(/「([^」]+)」/.exec(q.q)||[0,""])[1]:(q.kind==="穴埋め"?(q.type==="choice"?q.choices[0]:q.answer):s.t.slice(0,12)));
+    var score=s.base+Math.min(maxF,W.freqCap)+q.quality*2+(L>=15&&L<=60?2:0);
+    if(marked)score+=20+(why.indexOf("苦手候補")>=0?8:0);
+    if(hs&&hs.ng>0)score+=Math.round(hs.ng/(hs.ok+hs.ng)*10)+(hs.ng>=hs.ok?2:0);
+    cands.push({
+      title:title,summary:cleanForQ(s.t),sentence:s.t,origSentence:s.t,kind:q.kind,score:score,
+      why:why,evidence:evid.join(" / "),sIndex:s.i,hkey:hk,hist:hs||null,mine:marked,head:s.head||"",
+      beforeL:[sents[s.i-2],sents[s.i-1]].filter(Boolean).map(function(x){return x.t}),
+      afterL:[sents[s.i+1],sents[s.i+2]].filter(Boolean).map(function(x){return x.t}),
+      before:(sents[s.i-1]||{}).t||"",after:(sents[s.i+1]||{}).t||"",
+      check:{status:"未照合",note:"",fix:""},question:q,origQuestion:q
+    });
+  });
+  cands.sort(function(a,b){return b.score-a.score});
+  var points=[],seen={};
+  cands.forEach(function(c){
+    if(points.length>=n)return;
+    if(seen[c.sIndex])return;seen[c.sIndex]=1;points.push(c);
+  });
+  return {subject:sp.subject,points:points,cands:cands.slice(0,Math.max(20,n)),pool:pool,dropped:dropped,markedCount:cands.filter(function(c){return c.mine}).length};
+}
+//CORE-END
+
+var $ = function(id){return document.getElementById(id)};
+var view = $("view");
+var state = {text:"", n:8, points:[], subject:"", queue:[], idx:0, score:0, combo:0, best:0, wrong:[], right:0, total:0, round:1};
+var stats = load();
+
+function load(){try{var s=JSON.parse(localStorage.getItem(STORE));if(s&&typeof s.xp==="number")return s}catch(e){}return {xp:0,days:0,last:"",hist:{}}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(stats))}catch(e){}}
+function today(){return new Date().toISOString().slice(0,10)}
+function renderStats(){$("stXp").textContent="XP "+stats.xp;$("stDay").textContent="🔥 "+stats.days+"日"}
+function addXp(n){stats.xp+=n;if(stats.last!==today()){var y=new Date(Date.now()-864e5).toISOString().slice(0,10);stats.days=(stats.last===y)?stats.days+1:1;stats.last=today()}save();renderStats()}
+
+function h(tag,attrs,kids){var e=document.createElement(tag);for(var k in (attrs||{})){var v=attrs[k];if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k.indexOf("on")===0)e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
+ (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function show(nodes,step){view.replaceChildren.apply(view,nodes);setSteps(step);window.scrollTo(0,0)}
+function setSteps(i){var names=["① 資料を入れる","② 重要ポイント確認","③ 問題で思い出す","④ 結果"];
+ $("steps").replaceChildren.apply($("steps"),names.map(function(n,j){return h(j===i?"b":"span",{text:n+(j<3?"  →":"")})}))}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+
+/* ---------- 画面1: 入力 ---------- */
+function screenInput(err){
+  var ta=h("textarea",{id:"src",placeholder:"授業のノート・配布資料・先生の発言メモをここに貼り付け(.txt / .md ファイルのドロップもOK)"});
+  ta.value=state.text;
+  ta.addEventListener("input",function(){state.text=ta.value;upd()});
+  ta.addEventListener("dragover",function(e){e.preventDefault();ta.classList.add("drag")});
+  ta.addEventListener("dragleave",function(){ta.classList.remove("drag")});
+  ta.addEventListener("drop",function(e){e.preventDefault();ta.classList.remove("drag");readFiles(e.dataTransfer.files)});
+  var count=h("span",{class:"note",id:"cnt"});
+  var go=h("button",{class:"primary",id:"go",onclick:run,text:"重要ポイントを見つけて問題にする"});
+  function upd(){count.textContent=state.text.length+"文字"+(state.text.length>MAXLEN?"(先頭12,000文字を使います)":"");go.disabled=state.text.trim().length<30}
+  function readFiles(fl){var arr=Array.prototype.slice.call(fl||[]);var bad=arr.filter(function(f){return !/\.(txt|md|csv|text)$/i.test(f.name)});
+    var okf=arr.filter(function(f){return /\.(txt|md|csv|text)$/i.test(f.name)});
+    Promise.all(okf.map(function(f){return f.text()})).then(function(ts){if(ts.length){state.text=(state.text?state.text+"\n\n":"")+ts.join("\n\n");ta.value=state.text;upd()}
+      if(bad.length)msg.textContent="読み込めるのはテキスト形式(.txt/.md)です。PDFや画像は内容をコピーして貼り付けてください。"})}
+  var fi=h("input",{type:"file",accept:".txt,.md,.csv,text/plain",multiple:"",id:"fi"});
+  fi.addEventListener("change",function(){readFiles(fi.files)});
+  var msg=h("div",{class:"note"});
+  var seg=h("div",{class:"seg",role:"group","aria-label":"問題数"},[5,8,12].map(function(n){
+    return h("button",{"aria-pressed":String(state.n===n),text:n+"問",onclick:function(){state.n=n;Array.prototype.forEach.call(seg.children,function(b){b.setAttribute("aria-pressed",String(b.textContent===n+"問"))})}})}));
+  var nodes=[h("div",{class:"card"},[
+    h("h2",{text:"授業の内容を入れてください"}),
+    h("p",{class:"lead",text:"頻出・「重要」と説明・具体的に説明された文を、ルールで自動抽出し、理由・定義・場所・数値などを問う問題にします。AIは使わないので無料で、待ち時間もありません。"}),
+    h("div",{class:"fixbox"},[h("b",{text:"自分でまとめたレポートなら、重要な所を【　】で囲んでください"}),
+      h("p",{class:"note",text:"【　】で囲んだ所を最優先で取り上げ、その文を問題にします。自信がない所は【？　】で囲むと、苦手候補として優先します。囲みがなくても自動で探します。"}),
+      h("div",{class:"row"},[h("button",{text:"ひな形を入れる",onclick:function(){state.text=(state.text?state.text+"\n\n":"")+TEMPLATE;ta.value=state.text;upd()}}),h("button",{class:"link",text:"囲み入りサンプル",onclick:function(){state.text=SAMPLE2;ta.value=SAMPLE2;upd()}})])]),
+    err?h("div",{class:"err",text:err}):null,
+    ta,
+    h("div",{class:"row sp"},[count,h("div",{class:"row"},[h("label",{class:"file"},[fi,h("span",{text:"ファイルを選ぶ"})]),h("button",{class:"link",text:"サンプルで試す",onclick:function(){state.text=SAMPLE;ta.value=SAMPLE;upd()}})])]),
+    h("div",{class:"row"},[h("span",{text:"問題数",class:"note"}),seg]),
+    msg,go])];
+  show(nodes,0);upd();
+}
+
+function run(){
+  var r=analyze(state.text,state.n,stats.hist||{});
+  if(!r.points.length){
+    screenInput("重要ポイントを見つけられませんでした。「重要」「必ず」などの説明や、繰り返し出てくる用語を含む、もう少し長い文章で試してください。");
+    return;
+  }
+  state.subject=r.subject;state.points=r.points;state.pool=r.pool;state.cands=r.cands;state.rulePoints=null;state.dropped=r.dropped;state.markedCount=r.markedCount;screenPoints();
+}
+
+/* ---------- AI補強(任意) ---------- */
+var STATUS=["一致","一部相違","確認不能"];
+function aiLines(){return state.points.map(function(p,i){return (i+1)+". 【"+p.title+"】"+p.sentence.slice(0,100)})}
+function aiPrompt(){
+  return "以下は授業資料の抜粋です。各番号の内容を、教科書・百科事典・公的機関など公開情報で確立している知識と照らし、statusを「一致」「一部相違」「確認不能」のいずれかで、noteを30字以内の根拠の一言で答えてください。確認できないものを確認済みにしないでください。statusが「一部相違」のときだけ、fixに、公開情報に合わせて正しく直した文全体を書いてください(他は省略)。JSON配列のみを出力(説明文なし)。\n形式: [{\"i\":1,\"status\":\"一致\",\"note\":\"…\"},{\"i\":2,\"status\":\"一部相違\",\"note\":\"…\",\"fix\":\"正しく直した文\"}]\n\n"+aiLines().join("\n");
+}
+function applyChecks(arr){
+  var n=0;
+  if(!Array.isArray(arr))return 0;
+  arr.forEach(function(r){
+    var p=state.points[Number(r&&r.i)-1];
+    if(p&&STATUS.indexOf(r.status)>=0){
+      var fix=(r.status==="一部相違"&&typeof r.fix==="string")?r.fix.trim().slice(0,200):"";
+      setDecision(p,"keep");
+      p.check={status:r.status,note:String(r.note||"").slice(0,80),fix:fix};n++}
+  });
+  return n;
+}
+// 修正案の採用/見送り。採用すると、その文と問題を修正後の内容に差し替える(原本テキストは変えない)
+function setDecision(p,d){
+  p.decision=d;
+  if(d==="adopt"&&p.check&&p.check.fix){
+    p.sentence=p.check.fix;p.summary=cleanForQ(p.check.fix);
+    p.question=p.check.fix.indexOf(p.title)>=0?makeQuestion(p.title,p.check.fix,state.pool||[],state.subject):
+      {type:"recall",q:"【定義】「"+p.title+"」について、正しい内容は？",answer:p.summary,explanation:"修正後の文: "+p.check.fix};
+  }else{
+    p.sentence=p.origSentence;p.summary=cleanForQ(p.origSentence);p.question=p.origQuestion||p.question;
+  }
+}
+function correctedText(){
+  var text=state.text.slice(0,MAXLEN),miss=[];
+  state.points.forEach(function(p){
+    if(p.decision!=="adopt")return;
+    if(text.indexOf(p.origSentence)>=0)text=text.split(p.origSentence).join(p.check.fix);
+    else miss.push(p);
+  });
+  if(miss.length)text+="\n\n【自動で置き換えられなかった修正(手動で直してください)】\n"+miss.map(function(p){return "・"+p.origSentence+"\n  → "+p.check.fix}).join("\n");
+  return text;
+}
+function parseJsonArray(text){
+  var m=text.match(/\[[\s\S]*\]/);
+  if(!m)return null;
+  try{return JSON.parse(m[0])}catch(e){return null}
+}
+
+
+/* ---------- 案B: 絞り込んだ候補文だけをAIに渡して、重要点の選定と問題化を仕上げてもらう ---------- */
+function cacheKey(){var t=state.text.slice(0,MAXLEN)+"|"+state.n,h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return "rq.ai."+h}
+function loadCache(){try{return JSON.parse(localStorage.getItem(cacheKey()))}catch(e){return null}}
+function saveCache(arr){try{localStorage.setItem(cacheKey(),JSON.stringify(arr))}catch(e){}}
+function polishLines(){return (state.cands||[]).map(function(c,i){return (i+1)+". "+(c.mine?"★":"")+"["+c.kind+"] "+c.sentence.slice(0,110)})}
+function polishPrompt(){
+  return "以下は授業資料から機械的に抜き出した候補文です。復習に最も価値のある"+Math.min(state.n,(state.cands||[]).length)+"個を選び、思い出す価値のある自然な問題にしてください。\n"+
+  "条件: ①前後の文脈がなくても解ける ②単なる語の穴埋めは避け、理由・仕組み・定義・違い・使い分けなど本質を問う ③★付きは利用者が自分で重要と指定した候補なので必ず選ぶ ④資料の内容に沿って作る(誤りだと思う内容は問題にしない) ⑤type=choice(4択。choicesは4つ、answerは正解の0始まり番号)かrecall(answerは短い正解)。choiceとrecallを混ぜる ⑥explanationは1〜2文。\n"+
+  "JSON配列のみを出力(説明文なし)。形式: [{\"src\":候補番号,\"title\":\"ポイント名\",\"type\":\"choice\",\"q\":\"問題文\",\"choices\":[\"…\",\"…\",\"…\",\"…\"],\"answer\":0,\"explanation\":\"…\"}]\n\n"+polishLines().join("\n");
+}
+function applyPolish(arr,fromCache){
+  if(!Array.isArray(arr))return 0;
+  var out=[],seen={};
+  arr.forEach(function(r){
+    var c=state.cands&&state.cands[Number(r&&r.src)-1];
+    if(!c||seen[r.src]||typeof r.q!=="string"||r.q.length<4)return;
+    var q;
+    if(r.type==="choice"&&Array.isArray(r.choices)&&r.choices.length===4&&Number(r.answer)>=0&&Number(r.answer)<4)
+      q={type:"choice",q:r.q,choices:r.choices.map(String),answer:Number(r.answer),explanation:String(r.explanation||"")+"\n元の文: "+c.sentence};
+    else if(r.type==="recall"&&typeof r.answer==="string"&&r.answer.length)
+      q={type:"recall",q:r.q,answer:r.answer,explanation:String(r.explanation||"")+"\n元の文: "+c.sentence};
+    else return;
+    seen[r.src]=1;
+    var p=Object.assign({},c);
+    p.title=String(r.title||c.title).slice(0,30);p.question=q;p.origQuestion=c.question;p.kind="AI仕上げ";
+    p.evidence=c.evidence+" / AIが選定・問題化";
+    out.push(p);
+  });
+  if(!out.length)return 0;
+  if(!state.rulePoints)state.rulePoints=state.points.slice();
+  state.points=out;
+  if(!fromCache)saveCache(arr);
+  return out.length;
+}
+function usedIdx(){return state.points.map(function(p){return p.sIndex})}
+function termsOf(sentence){return uniq(tokenize(sentence).filter(function(t){return t.length>=2&&!STOP[t]&&!/^[0-9０-９]/.test(t)&&!/^[ー]+$/.test(t)}))}
+
+/* ---------- 画面2: ポイント確認 ---------- */
+function statusClass(s){return s==="一致"?"ok":s==="一部相違"?"ng":"mid"}
+function screenPoints(){
+  var box=h("div",{class:"card"});
+  var ngMsg=h("p",{class:"lead"});
+  var refreshPrompt=function(){};
+  function swapOut(p){
+    var i=state.points.indexOf(p);
+    var next=(state.cands||[]).filter(function(c){return usedIdx().indexOf(c.sIndex)<0})[0];
+    if(next)state.points.splice(i,1,next);else state.points.splice(i,1);
+    renderPts();
+  }
+  function pickBlank(p,t){
+    p.question=blankQ(p.sentence,t,state.pool,state.subject);p.title=t;p.kind="穴埋め(選択)";
+    renderPts();
+  }
+  function renderPts(){
+    var checked=state.points.filter(function(p){return p.check.status!=="未照合"}).length;
+    var ng=state.points.filter(function(p){return p.check.status==="一部相違"}).length;
+    var mc=state.markedCount?("自分で囲んだ重要点を"+state.markedCount+"件、最優先で取り上げました。"):"";
+    ngMsg.textContent=mc+(ng?("公開情報と食い違う可能性があるポイントが"+ng+"件あります。問題は資料どおりのまま、解説に注意書きを出します。"):(checked?"照合結果を反映しました。":"文の型(定義・理由・場所・列挙・数値)から"+state.points.length+"件の問題を作りました。公開情報との照合はまだです。"));
+    var kids=[h("h2",{text:(state.subject?state.subject+":":"")+"重要ポイント "+state.points.length+"件"}),ngMsg,
+      h("p",{class:"note",text:"不自然な問題は「この問題を調整する」で直せます。質を上げたいときは、下の「AIで問題を仕上げる」(任意)を使えます。"})];
+    state.points.forEach(function(p){
+      var c=p.check,q=encodeURIComponent(p.title);
+      kids.push(h("div",{class:"pt"},[
+        h("h3",{text:p.title}),
+        h("p",{text:p.summary}),
+        h("div",{class:"tags"},p.why.map(function(w){return h("span",{class:"tag"+(w==="自分で指定"||w==="苦手候補"||w==="苦手"?" mine":""),text:w})}).concat([h("span",{class:"tag "+statusClass(c.status),text:"公開情報: "+c.status+(p.decision==="adopt"?"(修正を採用)":"")})])),
+        c.note?h("p",{class:"ev",text:c.note}):null,
+        c.fix?h("div",{class:"fixbox"},[
+          h("div",{class:"note",text:"資料の文"}),h("div",{class:"cl",text:p.origSentence}),
+          h("div",{class:"note",text:"修正案(AIの提案。誤りのこともあるので、元の資料や教科書で確認してから採用してください)"}),h("div",{class:"cl fx",text:c.fix}),
+          h("div",{class:"row"},[
+            h("button",{"aria-pressed":String(p.decision==="adopt"),class:p.decision==="adopt"?"primary":"",text:"修正を採用",onclick:function(){setDecision(p,"adopt");renderPts()}}),
+            h("button",{"aria-pressed":String(p.decision!=="adopt"),class:p.decision!=="adopt"?"primary":"",text:"資料のまま",onclick:function(){setDecision(p,"keep");renderPts()}})])]):null,
+        h("p",{class:"ev",text:"選んだ理由: "+p.evidence}),
+        h("details",{},[h("summary",{text:"この問題を調整する"}),
+          h("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px"},[
+            h("p",{class:"note",text:"伏せたい語をタップすると、その語を答えにした問題に作り直します。"}),
+            h("div",{class:"tags"},termsOf(p.sentence).map(function(t){return h("button",{class:"chipbtn",text:t,onclick:function(){pickBlank(p,t)}})})),
+            h("div",{class:"row"},[h("button",{text:"このポイントを外す",onclick:function(){swapOut(p)}})])])]),
+        h("a",{href:"https://ja.wikipedia.org/w/index.php?search="+q,target:"_blank",rel:"noopener",class:"note",text:"自分でも調べる(Wikipedia)↗"})
+      ]));
+    });
+    var adopted=state.points.filter(function(p){return p.decision==="adopt"}).length;
+    if(adopted){
+      var dlMsg=h("div",{class:"note"}),dlBox=h("textarea",{class:"sm",readonly:"",hidden:"","aria-label":"修正版テキスト"});
+      kids.push(h("div",{class:"fixbox"},[
+        h("b",{text:"修正を"+adopted+"件採用中(問題も修正後の文に差し替え済み)"}),
+        h("p",{class:"note",text:"元の資料ファイルは変更しません。修正版は新しいファイルとして保存します。"}),
+        h("div",{class:"row"},[h("button",{text:"修正版をダウンロード(.txt)",onclick:function(){
+          var txt=correctedText();
+          var fallback=function(m){dlBox.value=txt;dlBox.hidden=false;dlMsg.textContent=m};
+          cu("downloads").then(function(d){
+            if(!d){if(!HAS_CLAUDE){saveBlob("修正版_"+(state.subject||"資料")+".txt",txt);dlMsg.textContent="ダウンロードしました。";return}return fallback("この環境ではダウンロードできません。下の枠の文章をコピーしてください。")}
+            return d.save({filename:"修正版_"+(state.subject||"資料")+".txt",data:txt}).then(function(){dlMsg.textContent="保存しました。"},function(e){fallback((e&&e.code==="declined")?"保存を見送りました。必要なら下の枠からコピーできます。":"保存できませんでした。下の枠の文章をコピーしてください。")});
+          }).catch(function(){fallback("保存できませんでした。下の枠の文章をコピーしてください。")});
+        }})]),dlMsg,dlBox]));
+    }
+    box.replaceChildren.apply(box,kids);
+    refreshPrompt();
+  }
+  renderPts();
+  var noteBox=null;
+  if(state.dropped&&state.dropped.length){
+    noteBox=h("div",{class:"card"},[h("b",{text:"問題にしなかった囲み・書き方("+state.dropped.length+"件)"}),h("p",{class:"note",text:"答えが一つに決まらない問題や、【】の書き間違いは、プログラムが点検して除外しました。"})].concat(state.dropped.map(function(d){return h("p",{class:"ev",text:(d.text?"「"+d.text+"」: ":"")+d.reason})})));
+  }
+
+  // AI補強カード
+  var aiMsg=h("div",{class:"note"});
+  var lines=aiLines().join("\n");
+  var btnClaude=h("button",{text:"Claudeで照合(約"+lines.length+"文字を送信)",onclick:function(){
+    btnClaude.disabled=true;aiMsg.className="note";aiMsg.textContent="Claudeに照合を依頼中…";
+    cu("sample").then(function(sample){
+      if(!sample)throw {code:"unavailable"};
+      return sample.json(aiPrompt(),{modelTier:"quick"});
+    }).then(function(r){
+      var n=applyChecks(r);
+      if(!n)throw {code:"empty"};
+      renderPts();aiMsg.className="ok-msg";aiMsg.textContent=n+"件を反映しました。";
+    }).catch(function(e){
+      aiMsg.className="note";
+      aiMsg.textContent=(e&&e.code==="not_granted")?"Claudeの利用が許可されていません。AIなしで続けられます。":(e&&e.code==="rate_limited")?"利用が集中しています。時間をおくか、AIなしで続けてください。":(e&&e.code==="unavailable")?"この表示環境ではClaudeを使えません。AIなしで続けられます。":"照合に失敗しました。AIなしの結果はそのまま使えます。";
+    }).then(function(){btnClaude.disabled=false});
+  }});
+  var promptBox=h("textarea",{class:"sm",readonly:"",id:"pmt","aria-label":"AIに貼り付ける依頼文"});promptBox.value=aiPrompt();
+  refreshPrompt=function(){promptBox.value=aiPrompt()};
+  var cpMsg=h("div",{class:"note"});
+  var btnCopy=h("button",{text:"依頼文をコピー",onclick:function(){
+    var fallback=function(){promptBox.focus();promptBox.select();cpMsg.textContent="自動コピーできませんでした。上の枠を選択済みなので、手動でコピーしてください。"};
+    try{navigator.clipboard.writeText(promptBox.value).then(function(){cpMsg.textContent="コピーしました。無料のAIチャットに貼り付けて送ってください。"},fallback)}catch(e){fallback()}
+  }});
+  var replyBox=h("textarea",{class:"sm",id:"rep",placeholder:"AIの返答(JSON)をここに貼り付け"});
+  var rpMsg=h("div",{class:"note"});
+  var btnApply=h("button",{text:"返答を反映",onclick:function(){
+    var arr=parseJsonArray(replyBox.value),n=applyChecks(arr);
+    if(!n){rpMsg.className="note";rpMsg.textContent="読み取れませんでした。AIの返答の[ ]で囲まれたJSON部分を、そのまま貼り付けてください。";return}
+    renderPts();rpMsg.className="ok-msg";rpMsg.textContent=n+"件を反映しました。";
+  }});
+
+  // 案B: AIで問題を仕上げる(任意)
+  var pMsg=h("div",{class:"note"});
+  var pLen=polishPrompt().length;
+  function afterPolish(n,src){renderPts();pMsg.className="ok-msg";pMsg.textContent=n+"件の問題をAIで作り直しました"+(src||"")+"。";restoreRow.hidden=false}
+  var btnPolish=h("button",{class:"primary",text:"Claudeで問題を仕上げる(約"+pLen+"文字を送信)",onclick:function(){
+    btnPolish.disabled=true;pMsg.className="note";pMsg.textContent="Claudeに依頼中…";
+    cu("sample").then(function(sample){
+      if(!sample)throw {code:"unavailable"};
+      return sample.json(polishPrompt(),{modelTier:"default"});
+    }).then(function(r){
+      var n=applyPolish(r);
+      if(!n)throw {code:"empty"};
+      afterPolish(n);
+    }).catch(function(e){
+      pMsg.className="note";
+      pMsg.textContent=(e&&e.code==="not_granted")?"Claudeの利用が許可されていません。今の問題のまま続けられます。":(e&&e.code==="rate_limited")?"利用が集中しています。時間をおくか、今の問題のまま続けてください。":(e&&e.code==="unavailable")?"この表示環境ではClaudeを使えません。コピペ連携か、今の問題のまま続けてください。":"うまく作れませんでした。今の問題はそのまま使えます。";
+    }).then(function(){btnPolish.disabled=false});
+  }});
+  var restoreRow=h("div",{class:"row",hidden:""},[h("button",{text:"ルールで作った問題に戻す",onclick:function(){if(state.rulePoints){state.points=state.rulePoints.slice();state.rulePoints=null}restoreRow.hidden=true;pMsg.textContent="元の問題に戻しました。";renderPts()}})]);
+  var cached=loadCache();
+  var cacheRow=cached?h("div",{class:"row"},[h("span",{class:"note",text:"この資料のAI版が端末に保存されています(トークン消費なし)。"}),h("button",{text:"保存済みを使う",onclick:function(){var n=applyPolish(cached,true);if(n)afterPolish(n,"(保存済み)");else pMsg.textContent="保存済みの内容を読み込めませんでした。"}})]):null;
+  var pPrompt=h("textarea",{class:"sm",readonly:"","aria-label":"AIに貼り付ける依頼文(問題の仕上げ)"});pPrompt.value=polishPrompt();
+  var pcMsg=h("div",{class:"note"});
+  var pCopy=h("button",{text:"依頼文をコピー",onclick:function(){
+    var fb=function(){pPrompt.focus();pPrompt.select();pcMsg.textContent="自動コピーできませんでした。上の枠を選択済みなので、手動でコピーしてください。"};
+    try{navigator.clipboard.writeText(pPrompt.value).then(function(){pcMsg.textContent="コピーしました。無料のAIチャットに貼り付けて送ってください。"},fb)}catch(e){fb()}
+  }});
+  var pReply=h("textarea",{class:"sm",placeholder:"AIの返答(JSON)をここに貼り付け"});
+  var prMsg=h("div",{class:"note"});
+  var pApply=h("button",{text:"返答を反映",onclick:function(){
+    var n=applyPolish(parseJsonArray(pReply.value));
+    if(!n){prMsg.className="note";prMsg.textContent="読み取れませんでした。AIの返答の[ ]で囲まれたJSON部分を、そのまま貼り付けてください。";return}
+    afterPolish(n);prMsg.textContent="";
+  }});
+  var ai2=h("div",{class:"card"},[
+    h("h2",{text:"AIで問題を仕上げる(任意)"}),
+    h("p",{class:"lead",text:"ルールで絞った候補文(最大20文)だけをAIに渡し、本当に重要な点の選び直しと、本質を問う自然な問題づくりを頼みます。押さなければAIは使いません。"}),
+    cacheRow,
+    HAS_CLAUDE?h("div",{class:"row"},[btnPolish]):null,
+    HAS_CLAUDE?h("p",{class:"note",text:"※Claudeボタンは、あなたのClaude利用枠のトークンを少し消費し、候補文がClaudeに送信されます。結果は端末に保存され、同じ資料なら再利用できます。"}):null,
+    pMsg,restoreRow,
+    h("details",{},[h("summary",{text:"無料のAIチャットで仕上げる(コピペ)"}),
+      h("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px"},[
+        h("p",{class:"note",text:"①依頼文をコピー → ②お好みの無料AIチャットに貼り付けて送信 → ③返答をここに貼って反映。貼り付け先のAI提供元に、候補文が送られます。"}),
+        pPrompt,h("div",{class:"row"},[pCopy]),pcMsg,pReply,h("div",{class:"row"},[pApply]),prMsg])])
+  ]);
+  var ai=h("div",{class:"card"},[
+    h("h2",{text:"AIで補強(任意)"}),
+    h("p",{class:"lead",text:"押さなければ、AIは一切使いません。送るのは上のポイントの文だけで、返ってくるのは判定と根拠の一言(相違のときは修正案も)だけです。"}),
+    HAS_CLAUDE?h("div",{class:"row"},[btnClaude]):null,
+    HAS_CLAUDE?h("p",{class:"note",text:"※Claudeボタンは、あなたのClaude利用枠のトークンを少し消費し、上の文がClaudeに送信されます。"}):null,
+    aiMsg,
+    h("details",{},[h("summary",{text:"無料のAIチャットで照合する(コピペ)"}),
+      h("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px"},[
+        h("p",{class:"note",text:"①依頼文をコピー → ②お好みの無料AIチャットに貼り付けて送信 → ③返答をここに貼って反映。貼り付け先のAI提供元に、上の文が送られます。"}),
+        promptBox,h("div",{class:"row"},[btnCopy]),cpMsg,replyBox,h("div",{class:"row"},[btnApply]),rpMsg])])
+  ]);
+
+  show([box].concat(noteBox?[noteBox]:[]).concat([ai2,ai,
+    h("div",{class:"row sp"},[h("button",{text:"← 入力に戻る",onclick:function(){screenInput()}}),h("button",{class:"primary",text:"クエスト開始 ⚔️",onclick:function(){startQuiz(state.points.map(function(_,i){return i}),1)}})])]),1);
+}
+
+/* ---------- 画面3: クイズ ---------- */
+function startQuiz(ids,round){
+  state.queue=shuffle(ids);state.idx=0;state.score=0;state.combo=0;state.best=0;state.wrong=[];state.right=0;state.total=ids.length;state.round=round;
+  nextQ();
+}
+function nextQ(){
+  if(state.idx>=state.queue.length)return screenResult();
+  var pi=state.queue[state.idx],p=state.points[pi],q=p.question;
+  var done=false;
+  var prog=h("div",{class:"bar"},[h("i",{style:"width:"+(state.idx/state.total*100)+"%"})]);
+  var head=h("div",{class:"row sp"},[h("span",{class:"chip",text:(state.idx+1)+" / "+state.total}),h("span",{class:"chip",text:"スコア "+state.score+(state.combo>1?"  🔥"+state.combo+"コンボ":"")})]);
+  var fb=h("div");var body=h("div",{class:"card"});
+  var nextBtn=h("button",{class:"primary",text:state.idx+1>=state.total?"結果を見る":"次の問題へ",onclick:function(){state.idx++;nextQ()}});
+
+  function settle(ok){
+    if(done)return;done=true;
+    try{var hk=p.hkey;if(hk){stats.hist=stats.hist||{};var e=stats.hist[hk]||{ok:0,ng:0};if(ok)e.ok++;else e.ng++;e.t=Date.now();stats.hist[hk]=e;
+      var ks=Object.keys(stats.hist);if(ks.length>400){ks.sort(function(a,b){return stats.hist[a].t-stats.hist[b].t}).slice(0,ks.length-400).forEach(function(k){delete stats.hist[k]})}save()}}catch(e2){}
+    if(ok){state.right++;state.combo++;state.best=Math.max(state.best,state.combo);state.score+=100+Math.min(state.combo-1,5)*20}
+    else{state.combo=0;state.wrong.push(pi)}
+    head.lastChild.textContent="スコア "+state.score+(state.combo>1?"  🔥"+state.combo+"コンボ":"");
+    fb.className="fb pop "+(ok?"ok":"ng");
+    var kids=[h("b",{text:ok?(state.combo>1?"正解!"+state.combo+"コンボ 🔥":"正解!"):"おしい!復習リストに追加しました"}),h("br"),document.createTextNode(q.explanation||"")];
+    // 解説のときだけ、問題に使った文の前後を表示して「何の話か」を思い出せるようにする
+    var ctx=h("div",{class:"ctx"},[h("div",{class:"note",text:"この問題の元になった部分(資料より)"+(p.head?" 見出し: "+p.head:"")})]);
+    (p.beforeL&&p.beforeL.length?p.beforeL:(p.before?[p.before]:[])).forEach(function(t){ctx.appendChild(h("div",{class:"cl",text:t}))});
+    ctx.appendChild(h("div",{class:"cl hit",text:p.sentence}));
+    (p.afterL&&p.afterL.length?p.afterL:(p.after?[p.after]:[])).forEach(function(t){ctx.appendChild(h("div",{class:"cl",text:t}))});
+    kids.push(ctx);
+    if(p.decision==="adopt")kids.push(h("br"),document.createTextNode("✏️ 公開情報に合わせて修正した内容です。資料の元の文: "+p.origSentence));
+    else if(p.check&&p.check.status==="一部相違")kids.push(h("br"),document.createTextNode("⚠️ 公開情報と相違の可能性: "+(p.check.note||"要確認")));
+    fb.replaceChildren.apply(fb,kids);
+    body.appendChild(nextBtn);nextBtn.focus();
+  }
+  body.appendChild(h("div",{class:"q",text:q.q}));
+  // 文脈(見出しと前の文)。答えが書かれている文は出さない
+  (function(){
+    var ans=answerOf(q),lines=[];
+    if(p.head)lines.push("見出し: "+p.head);
+    (p.beforeL||[]).forEach(function(t){if(t.indexOf(ans)<0)lines.push(t)});
+    if(lines.length)body.appendChild(h("details",{class:"ctxhint"},[h("summary",{text:"文脈を見る(見出しと前の文)"}),h("div",{class:"ctx"},lines.map(function(t){return h("div",{class:"cl",text:t})}))]));
+  })();
+  if(q.type==="choice"&&Array.isArray(q.choices)&&q.choices.length>1){
+    var opts=shuffle(q.choices.map(function(c,i){return {t:String(c),ok:i===Number(q.answer)}}));
+    var box=h("div",{class:"choices"});
+    opts.forEach(function(o){var b=h("button",{text:o.t,onclick:function(){
+      if(done)return;
+      Array.prototype.forEach.call(box.children,function(x,i){x.disabled=true;if(opts[i].ok)x.classList.add("right")});
+      if(!o.ok)b.classList.add("wrong");settle(o.ok)}});box.appendChild(b)});
+    body.appendChild(box);
+  }else{
+    var ans=h("div",{class:"fb ok",hidden:"",text:"答え:"+q.answer});
+    var self=h("div",{class:"row",hidden:""},[h("span",{class:"note",text:"自分は?"}),h("button",{text:"思い出せた ✅",onclick:function(){self.hidden=true;settle(true)}}),h("button",{text:"あやしい 🤔",onclick:function(){self.hidden=true;settle(false)}})]);
+    var rev=h("button",{class:"primary",text:"答えを見る(まず頭の中で思い出す)",onclick:function(){rev.hidden=true;ans.hidden=false;self.hidden=false}});
+    body.appendChild(rev);body.appendChild(ans);body.appendChild(self);
+  }
+  body.appendChild(fb);
+  show([prog,head,body],2);
+}
+
+/* ---------- 画面4: 結果 ---------- */
+function screenResult(){
+  var pct=state.right/state.total;
+  var rank=pct===1?"S":pct>=.8?"A":pct>=.6?"B":"C";
+  var gain=state.score+(pct===1?100:0);
+  addXp(gain);
+  var wrongIds=state.wrong.slice();
+  var msg={S:"完璧です。今日の復習はもう終わりにしていいですよ。",A:"かなりいい感じ。あと少しで完璧です。",B:"土台はできています。間違えた分だけやり直しましょう。",C:"ここからが伸びしろです。間違えた問題だけ、もう一周。"}[rank];
+  var weak=wrongIds.map(function(i){return h("div",{class:"pt"},[h("h3",{text:state.points[i].title}),h("p",{text:state.points[i].question.explanation||state.points[i].summary||""})])});
+  var nodes=[h("div",{class:"card"},[
+    h("div",{class:"rank pop",text:rank}),
+    h("div",{class:"big",text:state.right+" / "+state.total+" 正解"}),
+    h("p",{class:"lead",style:"text-align:center",text:msg}),
+    h("div",{class:"row",style:"justify-content:center"},[h("span",{class:"chip",text:"+"+gain+" XP"}),h("span",{class:"chip",text:"最大コンボ "+state.best})])])];
+  if(weak.length)nodes.push(h("div",{class:"card"},[h("h2",{text:"復習リスト("+weak.length+"件)"})].concat(weak)));
+  var btns=[];
+  if(wrongIds.length)btns.push(h("button",{class:"primary",text:"間違えた問題だけ再挑戦",onclick:function(){startQuiz(wrongIds,state.round+1)}}));
+  btns.push(h("button",{text:"全問やり直す",onclick:function(){startQuiz(state.points.map(function(_,i){return i}),1)}}));
+  btns.push(h("button",{text:"新しい資料で作る",onclick:function(){state.text="";screenInput()}}));
+  nodes.push(h("div",{class:"row"},btns));
+  show(nodes,3);
+}
+
+renderStats();screenInput();
+})();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+
+
+</html>
