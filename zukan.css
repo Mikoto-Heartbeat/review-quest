@@ -1,0 +1,104 @@
+/* 復習クエスト全体を「雨の夜」の色にする。元の明るい色に戻すには、この :root の1かたまりを消すだけ */
+:root:root:root{--bg:#1a1720;--surface:#25202d;--fg:#ece5ea;--muted:#b0a5b7;--line:#443b4f;--accent:#c3cfe0;--accent-fg:#1a1720;--good:#8fcfab;--good-bg:#26392f;--warn:#e3c58a;--warn-bg:#3b321f;--bad:#eb9aac;--bad-bg:#432732;--gold:#f0d9a8;--mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;color-scheme:dark}
+h1,h2,#zukan h3{font-family:var(--mincho);font-weight:700}
+/* 基礎完了の図鑑。分野ごとの色だけ --c で足す */
+.tabs{display:flex;gap:8px}
+.tabs a{flex:1;text-align:center;text-decoration:none;font-weight:900;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 8px;min-height:44px}
+.tabs a[aria-current=page]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tabs a:focus-visible,#zukan a:focus-visible,#zukan summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#zukan{display:flex;flex-direction:column;gap:20px;min-width:0}
+#zukan *{min-width:0}
+#zukan h2{font-size:1.7rem;line-height:1.25}
+#zukan h3{margin:0;font-size:1.15rem;line-height:1.35}
+#zukan p{margin:0}
+.zhero{position:relative;border-radius:18px;overflow:hidden;min-height:330px;display:flex;color:#f3ecf1;background:#2b2438}
+.zhero .town{position:absolute;inset:0;width:100%;height:100%}
+.zhero .in{position:relative;padding:22px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:27em}
+.zhero .n{font:700 2.8rem/1.2 var(--mincho)}
+.zhero .n small{font-size:1rem}
+.zhero .go{margin-top:6px;background:#f0d9a8;color:#1d1823;text-decoration:none;font-weight:700;border-radius:12px;padding:10px 16px}
+.verse{font-family:var(--mincho);line-height:1.8}
+.zbar{height:12px;border-radius:99px;overflow:hidden}
+.zbar i{display:block;height:100%;border-radius:99px;transition:width .5s}
+#zukan a.chip{color:var(--fg);text-decoration:none;padding:8px 14px}
+.zf{display:flex;flex-direction:column;gap:10px}
+.zf header{flex-wrap:nowrap}
+.zgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.zm{position:relative;display:flex;flex-direction:column;text-decoration:none;color:var(--fg);background:var(--surface);border:2px solid var(--line);border-radius:16px;overflow:hidden}
+.zm:hover{border-color:var(--c)}
+.zm .pic,.zstage{background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--c) 62%,var(--surface)),color-mix(in srgb,var(--c) 14%,var(--surface)) 72%)}
+.zm svg{display:block;width:100%;max-height:150px}
+.zm b{padding:6px 8px 0;font-size:.88rem;line-height:1.3;overflow-wrap:anywhere}
+.zm span{padding:2px 8px 8px;font-size:.8rem;line-height:1.35;color:var(--muted)}
+.zm.done{border-color:var(--gold)}
+.zstamp{position:absolute;top:6px;right:6px;transform:rotate(9deg);background:var(--gold);color:#1d2433;font-style:normal;font-weight:900;font-size:.8rem;border-radius:8px;padding:0 8px}
+.zm .sp,.zstage .sp{filter:saturate(.75) brightness(.86)}
+.zm.done .sp,.zstage.done .sp{filter:none}
+.zm.done .pic,.zstage.done{background:radial-gradient(circle at 50% 50%,#f0d9a8,color-mix(in srgb,var(--c) 50%,var(--surface)) 60%,color-mix(in srgb,var(--c) 14%,var(--surface)))}
+.zm.shadow .sp{filter:brightness(0) opacity(.8)}
+.zstage{position:relative;text-align:center;border-radius:20px;padding:14px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.zstage svg{width:min(210px,56vw);display:block}
+.zstage .hp{width:100%;max-width:340px;font-size:.85rem;font-weight:700}
+.zstage .zbar{background:color-mix(in srgb,var(--fg) 18%,transparent);margin:2px 0 0}
+.zstage .zbar i{background:var(--good)}
+.zstage .zbar i.low{background:var(--bad)}
+.zstage .zstamp{font-size:1.3rem;top:16px;right:16px;padding:2px 14px}
+.hit svg{animation:zhit .4s}
+@keyframes zhit{25%{transform:translateX(-10px) rotate(-4deg)}60%{transform:translateX(8px) rotate(3deg)}}
+.win svg{animation:zwin .9s}
+@keyframes zwin{40%{transform:translateY(-22px) scale(1.12) rotate(8deg)}70%{transform:translateY(0) scale(.95)}}
+.zgo{display:grid;gap:12px;margin:0}
+.zgo div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px}
+.zgo dt{font-weight:900;color:var(--accent)}
+.zgo dd{margin:0}
+.zck{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:2px solid var(--line);border-radius:12px;cursor:pointer}
+.zck input{width:24px;height:24px;margin:2px 0 0;flex:none;accent-color:var(--good)}
+.zck:has(:checked){border-color:var(--good);background:var(--good-bg)}
+#zukan textarea{min-height:84px;border-style:solid;font-size:16px}
+.zhelp{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.zhelp button{text-align:left;line-height:1.35;padding:10px 12px}
+.zhelp button small{display:block;font-weight:400;font-size:.82rem}
+.zhelp em{font-style:normal;font-size:.8rem;background:var(--gold);color:#1d2433;border-radius:6px;padding:0 6px;margin-left:6px}
+.zpanel{border:2px solid var(--accent);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.zpanel table{border-collapse:collapse;width:100%;font-size:.88rem}
+.zpanel td,.zpanel th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+#zukan .zpanel tr>th:first-child{min-width:4.6em}
+.zpanel ol,.zpanel ul{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.zcode{background:#1b2030;color:#e8ecf6;border-radius:12px;padding:10px 0;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace;margin:0}
+.zcode span{display:block;padding:0 12px;white-space:pre}
+.zcode .on{background:#ffc53d;color:#1b2030}
+.zcode .er{color:#ff9dbd}
+.zbox{display:flex;gap:10px;flex-wrap:wrap}
+.zbox div{flex:1 1 90px;border:3px solid var(--accent);border-radius:10px;padding:4px 10px;text-align:center;font-size:.82rem}
+.zbox b{display:block;font-size:1.5rem;line-height:1.3;min-height:1.3em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.two figcaption{font-weight:700;font-size:.88rem}
+.mk{background:#fff;color:#222;border:1px solid var(--line);border-radius:10px;flex:1;line-height:1.5}
+.mk i{font-style:normal;display:block}
+.mk.bad{padding:3px;font-size:13px}.mk.bad .a{color:#e33;text-align:center}.mk.bad .b{color:#1a9;margin-left:14px}.mk.bad .c{background:#fd0;color:#fff;text-align:right}.mk.bad .d{background:#c3f;color:#ff0;display:inline-block;margin-left:30px}
+.mk.good{padding:14px;font-size:13px}.mk.good .a{font-size:18px;font-weight:900}.mk.good .b{margin:6px 0 2px}.mk.good .c{color:#5b6472}.mk.good .d{background:#3b5bdb;color:#fff;border-radius:8px;text-align:center;padding:6px;margin-top:12px;font-weight:700}
+.cells{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;font-size:.68rem;text-align:center}
+.cells i{font-style:normal;background:var(--line);border-radius:4px;padding:3px 0}
+.cells .no{opacity:.3}.cells .now{background:var(--gold);color:#1d2433}.cells .hit{background:var(--good);color:#1d2433}
+.zrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:.88rem}
+.zrow u{display:block;height:18px;border-radius:5px;background:var(--accent);text-decoration:none;transition:width .2s}
+.zrow.g u{background:var(--gold)}
+#zukan input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+#zukan input[type=text]{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);min-height:44px}
+.hash{font:14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px}
+.manga{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.manga div{border:3px solid var(--fg);border-radius:6px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.88rem;background:var(--surface);line-height:1.45}
+.manga svg{width:84px}
+.manga button{width:100%;padding:8px}
+.manga .lit{background:var(--gold);color:#1d2433}
+.manga .lit svg{animation:zwin .7s 3}
+.app{border:2px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.app .part{display:flex;justify-content:space-between;align-items:center;gap:8px;border:2px dashed transparent;border-radius:10px;padding:6px;flex-wrap:wrap}
+.app.cut .part{border-color:var(--bad)}
+.app .part>small{display:none;flex-basis:100%;color:var(--bad);font-weight:700}
+.app.cut .part>small{display:block}
+/* スマホでは長いコードを折り返す。続きの行は少し右から始まる */
+@media(max-width:480px){.zcode{font-size:13px}.zcode span{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 2px 0 34px;text-indent:-24px}}
+@media(max-width:480px){.zhero .in{padding:16px}.zgo div{grid-template-columns:1fr;gap:0}.zgrid{gap:7px}.cells{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:560px){.zhero{min-height:370px}.zhero .town{top:auto;height:auto}}

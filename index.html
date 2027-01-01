@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>復習クエスト</title>
+<meta name="claude:search" content="授業ノートを貼ると、AIなしで復習問題を作るクイズアプリ。基礎を18体のモンスターにした図鑑があり、自力でできたら討伐して、夜の町の窓に灯りをともす。暗く詩的なゲーム風の見た目。学習トラッカー、スキルチェックリスト、クイズ作成。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&display=swap">
 <style>
@@ -89,16 +90,24 @@ button[aria-pressed="true"]:not(.primary){background:var(--accent);color:var(--a
 .tag.mine{background:var(--accent);color:var(--accent-fg);border-color:transparent}
 .ctxhint{font-size:.88rem}
 .ok-msg{color:var(--good);font-size:.85rem}
+.tplf{display:flex;flex-direction:column;gap:12px}
+.tplsec{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tplsec .note{margin:0}
+.tplsec input{width:100%;font:inherit;font-size:.95rem;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);min-height:44px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap">
+<link rel="stylesheet" href="zukan.css">
 <main>
   <header>
     <h1>復習クエスト</h1>
     <div class="stats"><span class="chip">AIなし・無料</span><span class="chip" id="stXp">XP 0</span><span class="chip" id="stDay">🔥 0日</span></div>
   </header>
+  <nav class="tabs" aria-label="画面の切り替え"><a href="#review">ノートから復習</a><a href="#zukan">基礎完了の図鑑</a></nav>
   <div class="steps" id="steps"></div>
   <div id="view"></div>
+  <div id="zukan" hidden></div>
 </main>
 
 <script>
@@ -110,6 +119,34 @@ var SAMPLE2 = "【生物 第5回 光合成】\n# 光合成のしくみ\n光合�
 var TEMPLATE = "【単元名】\n\n# 用語\n【用語名】は、ここに定義を書く。\n\n# 理由\nここに結果を書くのは、【ここに理由】ためである。\n\n# 例\n【具体例】は、ここに説明を書く。\n\n# 自信がない所\n【？自信がない用語】は、ここに内容を書く。\n";
 // Claudeの実行環境(アーティファクト)の外、つまりzipで配布した単体版ではAI機能とClaudeの保存機能がないので、ある機能だけ使う
 var HAS_CLAUDE = !!(window.claude && window.claude.use);
+var TPLKEY="reviewquest.tpl";
+function getTpl(){try{return localStorage.getItem(TPLKEY)||TEMPLATE}catch(e){return TEMPLATE}}
+var TPLSECS=[
+ {name:"用語",line:"【用語名】は、ここに定義を書く。",hint:"「【用語】は、定義。」の形で1行に1つ書きます。"},
+ {name:"理由",line:"ここに結果を書くのは、【ここに理由】ためである。",hint:"「結果のは、【理由】ためである。」と書くと「なぜ〜のか？」の問題になります。"},
+ {name:"例",line:"【具体例】は、ここに説明を書く。",hint:"「【具体例】は、説明。」の形で1行に1つ書きます。"},
+ {name:"自信がない所",line:"【？自信がない用語】は、ここに内容を書く。",hint:"【？　】で囲むと苦手候補として優先されます。"}];
+function parseTpl(text){
+  var lines=String(text||"").replace(/\r/g,"").split("\n"),unit="",pre=[],secs=[],cur=null,first=true;
+  lines.forEach(function(l){
+    var t=l.trim();
+    if(first&&t){first=false;var u=t.match(/^【([^】？?][^】]*)】$/);if(u){unit=u[1];return}}
+    var m=t.match(/^#{1,6}\s*(.+)$/);
+    if(m){cur={name:m[1].trim(),body:[]};secs.push(cur);return}
+    (cur?cur.body:pre).push(l);
+  });
+  secs.forEach(function(s){s.body=s.body.join("\n").trim()});
+  TPLSECS.forEach(function(d){if(!secs.some(function(s){return s.name===d.name}))secs.push({name:d.name,body:""})});
+  return {unit:unit,pre:pre.join("\n").trim(),secs:secs};
+}
+function buildTpl(p){
+  var out=[];
+  if(p.unit)out.push("【"+p.unit+"】\n");
+  if(p.pre)out.push(p.pre+"\n");
+  p.secs.forEach(function(s){out.push("# "+s.name+"\n"+(s.body?s.body+"\n":""))});
+  return out.join("\n");
+}
+function setTpl(t){try{if(t===TEMPLATE)localStorage.removeItem(TPLKEY);else localStorage.setItem(TPLKEY,t)}catch(e){}}
 function cu(name){return HAS_CLAUDE?window.claude.use(name):Promise.resolve(null)}
 function saveBlob(filename,text){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 var MAXLEN = 12000;
@@ -216,11 +253,20 @@ function isConcept(t,freq,defined){
 }
 var DEFPAT=/^(.{2,15}?)(?:とは|は)(.{4,60}?)(?:である|のことである|のことだ|を指す|とされる|と呼ばれる|といわれる|と言われる|のこと|です)$/;
 var WHEREPAT=/^(.{2,14}?)(?:は|が)(.{2,12}?)で(?:行われる|おこなわれる|起こる|起きる|作られる|つくられる|合成される|行う)$/;
+// 理由の文から「なぜ〜のか？」を作る。「〜のは、…ためである」「…ため、〜」「…ので〜」の3つの書き方に対応
+var CAUSEEND=/(?:ためである|ためだ|ためです|からである|からだ|からです)$/;
+function causeTidy(s){return s.replace(/^[、，,\s]+|[、，,\s]+$/g,"")}
+function causeWhy(res){
+  res=causeTidy(res).replace(/(?:のである|のだ|のです|である|だ|です)$/,"");
+  return res.length>=2?"なぜ"+res+"のか？":"";
+}
 function causeQ(body){
-  var m=/^(.{6,50}?)(?:ため|ので)、?(.{4,40})$/.exec(body);
-  if(m&&!DEPANY.test(m[2]))return {q:"なぜ「"+m[2]+"」のか？",a:m[1]+"ため"};
-  m=/^(.{2,25}?)(?:は|が)(.{4,40}?)(?:ためである|ためだ|からである|からだ|ためです)$/.exec(body);
-  if(m)return {q:"「"+m[1]+"」の理由は？",a:m[2]+"ため"};
+  var m=/^(.{2,40}?)のは、?(.{2,40}?)(?:ためである|ためだ|ためです|からである|からだ|からです)$/.exec(body);
+  if(m&&!DEPANY.test(m[1])){var q1=causeWhy(m[1]),a1=causeTidy(m[2]);if(q1&&a1.length>=2)return {q:q1,a:a1+(/から$/.test(body.replace(/(?:である|だ|です)$/,""))?"から":"ため")}}
+  m=/^(.{4,50}?)(?:ため、|ので、?)(.{4,40})$/.exec(body);
+  if(m&&!DEPANY.test(m[2])&&!CAUSEEND.test(m[2])&&!/^[にのでをはが]/.test(m[2])){var q2=causeWhy(m[2]);if(q2)return {q:q2,a:causeTidy(m[1])+"ため"}}
+  m=/^(.{2,25}?)(?:は|が)、?(.{4,40}?)(?:ためである|ためだ|ためです|からである|からだ|からです)$/.exec(body);
+  if(m){var sub=causeTidy(m[1]).replace(/の$/,""),a3=causeTidy(m[2]);if(sub.length>=2&&a3.length>=2)return {q:"「"+sub+"」の理由は？",a:a3+"ため"}}
   return null;
 }
 // 1文から問題を作る。上から順に、当てはまった型を使う。kind と quality(質の目安)も返す
@@ -378,9 +424,10 @@ var stats = load();
 
 function load(){try{var s=JSON.parse(localStorage.getItem(STORE));if(s&&typeof s.xp==="number")return s}catch(e){}return {xp:0,days:0,last:"",hist:{}}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(stats))}catch(e){}}
-function today(){return new Date().toISOString().slice(0,10)}
+function dayStr(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function today(){return dayStr(new Date())}
 function renderStats(){$("stXp").textContent="XP "+stats.xp;$("stDay").textContent="🔥 "+stats.days+"日"}
-function addXp(n){stats.xp+=n;if(stats.last!==today()){var y=new Date(Date.now()-864e5).toISOString().slice(0,10);stats.days=(stats.last===y)?stats.days+1:1;stats.last=today()}save();renderStats()}
+function addXp(n){stats.xp+=n;if(stats.last!==today()){var d=new Date();d.setDate(d.getDate()-1);var y=dayStr(d);stats.days=(stats.last===y)?stats.days+1:1;stats.last=today()}save();renderStats()}
 
 function h(tag,attrs,kids){var e=document.createElement(tag);for(var k in (attrs||{})){var v=attrs[k];if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k.indexOf("on")===0)e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
  (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
@@ -414,13 +461,52 @@ function screenInput(err){
     h("p",{class:"lead",text:"頻出・「重要」と説明・具体的に説明された文を、ルールで自動抽出し、理由・定義・場所・数値などを問う問題にします。AIは使わないので無料で、待ち時間もありません。"}),
     h("div",{class:"fixbox"},[h("b",{text:"自分でまとめたレポートなら、重要な所を【　】で囲んでください"}),
       h("p",{class:"note",text:"【　】で囲んだ所を最優先で取り上げ、その文を問題にします。自信がない所は【？　】で囲むと、苦手候補として優先します。囲みがなくても自動で探します。"}),
-      h("div",{class:"row"},[h("button",{text:"ひな形を入れる",onclick:function(){state.text=(state.text?state.text+"\n\n":"")+TEMPLATE;ta.value=state.text;upd()}}),h("button",{class:"link",text:"囲み入りサンプル",onclick:function(){state.text=SAMPLE2;ta.value=SAMPLE2;upd()}})])]),
+      h("div",{class:"row"},[h("button",{text:"ひな形を入れる",onclick:function(){state.text=(state.text?state.text+"\n\n":"")+getTpl();ta.value=state.text;upd()}}),h("button",{class:"link",text:"囲み入りサンプル",onclick:function(){state.text=SAMPLE2;ta.value=SAMPLE2;upd()}})]),
+      tplEditor()]),
     err?h("div",{class:"err",text:err}):null,
     ta,
     h("div",{class:"row sp"},[count,h("div",{class:"row"},[h("label",{class:"file"},[fi,h("span",{text:"ファイルを選ぶ"})]),h("button",{class:"link",text:"サンプルで試す",onclick:function(){state.text=SAMPLE;ta.value=SAMPLE;upd()}})])]),
     h("div",{class:"row"},[h("span",{text:"問題数",class:"note"}),seg]),
     msg,go])];
   show(nodes,0);upd();
+}
+
+// ひな形の編集。入力するたびに端末へ自動保存し、.md ファイルとしても保存できる
+function tplEditor(){
+  var msg=h("div",{class:"note"});
+  var tt=h("textarea",{class:"sm",style:"min-height:220px;margin-top:8px","aria-label":"ひな形の全体"});
+  var rawDet=h("details",{},[h("summary",{text:"全体をまとめて編集(項目を足すときは # 見出し)"}),tt]);
+  var unit=h("input",{type:"text","aria-label":"単元名",placeholder:"例: 生物 第5回 光合成"});
+  var secBox=h("div",{class:"tplf"});
+  var parsed=null;
+  function saved(m){msg.className="note";msg.textContent=m||"端末に自動保存しました。「ひな形を入れる」でこの内容が入ります。"}
+  function sync(){parsed.unit=unit.value.replace(/[【】]/g,"").trim();var t=buildTpl(parsed);tt.value=t;setTpl(t);saved()}
+  function fill(text){
+    parsed=parseTpl(text);unit.value=parsed.unit;if(tt.value!==text)tt.value=text;
+    secBox.replaceChildren.apply(secBox,parsed.secs.map(function(s){
+      var def=TPLSECS.filter(function(d){return d.name===s.name})[0];
+      var ta=h("textarea",{class:"sm","aria-label":s.name});ta.value=s.body;
+      ta.addEventListener("input",function(){s.body=ta.value.trim();sync()});
+      return h("div",{class:"tplsec"},[h("b",{text:s.name}),def?h("p",{class:"note",text:def.hint}):null,ta,
+        def?h("div",{class:"row"},[h("button",{class:"link",text:"書き方の例を1行足す",onclick:function(){ta.value=ta.value.replace(/\s*$/,"")+(ta.value.trim()?"\n":"")+def.line;s.body=ta.value.trim();sync();ta.focus()}})]):null]);
+    }));
+  }
+  unit.addEventListener("input",sync);
+  tt.addEventListener("input",function(){setTpl(tt.value);fill(tt.value);saved()});
+  fill(getTpl());
+  var reset=h("button",{text:"最初のひな形に戻す",onclick:function(){setTpl(TEMPLATE);fill(TEMPLATE);saved("最初のひな形に戻しました。")}});
+  var dl=h("button",{text:"ひな形を保存(.md)",onclick:function(){
+    var txt=tt.value,name=((txt.match(/^【([^】\n]{1,30})】/)||[0,"ひな形"])[1]).replace(/[\\\/:*?"<>|]/g,"")+".md";
+    var fallback=function(m){rawDet.open=true;tt.focus();tt.select();msg.className="note";msg.textContent=m};
+    cu("downloads").then(function(d){
+      if(!d){if(!HAS_CLAUDE){saveBlob(name,txt);msg.className="ok-msg";msg.textContent=name+" をダウンロードしました。";return}return fallback("この環境では保存できません。枠の中を選択したので、コピーしてください。")}
+      return d.save({filename:name,data:txt,mimeType:"text/markdown"}).then(function(){msg.className="ok-msg";msg.textContent=name+" を保存しました。"},function(e){fallback((e&&e.code==="declined")?"保存を見送りました。":"保存できませんでした。枠の中を選択したので、コピーしてください。")});
+    }).catch(function(){fallback("保存できませんでした。枠の中を選択したので、コピーしてください。")});
+  }});
+  return h("details",{},[h("summary",{text:"ひな形を編集する"}),
+    h("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px"},[
+      h("p",{class:"note",text:"項目ごとに書き換えられます。1行に1つずつ書き、問題にしたい所を【　】、自信がない所を【？　】で囲みます。"}),
+      h("label",{class:"tplsec"},[h("b",{text:"単元名"}),unit]),secBox,rawDet,h("div",{class:"row"},[dl,reset]),msg])]);
 }
 
 function run(){
@@ -761,10 +847,23 @@ function screenResult(){
   show(nodes,3);
 }
 
-renderStats();screenInput();
+// 図鑑(zukan.js)から使う入口: XPを足す / ノートのひな形を入力欄に足す
+window.RQ={addXp:addXp,addNote:function(t){state.text=(state.text.trim()?state.text.replace(/\s*$/,"")+"\n\n":"")+t;screenInput()}};
+// ページが新しい版に入れ替わっても、入力中のノートを残す
+var hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(function(){return {text:state.text,n:state.n}});
+function boot(d){if(d&&typeof d.text==="string"){state.text=d.text;if(d.n)state.n=d.n}renderStats();screenInput()}
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
 })();
-if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 </script>
+<script src="zukan.js"></script>
+<script src="help-ui.js"></script>
+<script src="help-py.js"></script>
+<script src="help-nw.js"></script>
+<script src="help-se.js"></script>
+<script src="help-we.js"></script>
+<script src="help-ds.js"></script>
+<script>if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 
 
 </html>

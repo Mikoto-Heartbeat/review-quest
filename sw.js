@@ -1,6 +1,6 @@
 // オフライン対応: アプリ本体をキャッシュし、通信できなくても開けるようにする
-const CACHE = "review-quest-v1";
-const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
+const CACHE = "review-quest-v2";
+const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./zukan.css", "./zukan.js", "./help-ui.js", "./help-py.js", "./help-nw.js", "./help-se.js", "./help-we.js", "./help-ds.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
